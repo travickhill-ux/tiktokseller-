@@ -59,6 +59,7 @@ it("lists the tools", async () => {
     "get_draft",
     "get_product",
     "get_shop_status",
+    "import_product_edits",
     "list_drafts",
     "list_products",
     "submit_draft",
@@ -89,4 +90,18 @@ it("drafts, previews and submits an edit only once confirmed", async () => {
 it("returns readable errors as tool errors", async () => {
   const result = await call("get_draft", { draft_id: "nope" });
   expect(result).toEqual({ data: "No draft with id nope", isError: true });
+});
+
+it("drafts edits from a spreadsheet without changing the shop", async () => {
+  const result = await call("import_product_edits", {
+    csv: "product_id,sku_id,title,price\nP1,,Spring Tee,\nP1,TEE-S,,16.00\nP404,,Ghost,",
+  });
+  expect(result.isError).toBe(false);
+  expect(result.data.drafted_count).toBe(1);
+  expect(result.data.drafts[0].changes).toEqual([
+    { field: "title", before: "Cotton Tee", after: "Spring Tee" },
+    { field: "price[S1]", before: "15.00 USD", after: "16.00 USD" },
+  ]);
+  expect(result.data.skipped).toEqual([{ product_id: "P404", error: expect.stringMatching(/12052700/) }]);
+  expect(shop.writes()).toEqual([]);
 });

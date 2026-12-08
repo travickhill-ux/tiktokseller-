@@ -1,6 +1,8 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { readFile } from "node:fs/promises";
 import { z } from "zod";
 import type { Config } from "./config.js";
+import { CSV_COLUMNS, editsFromCsv } from "./drafts/csv.js";
 import type { DraftService, FieldDiff } from "./drafts/service.js";
 import type { Draft, DraftStore } from "./drafts/store.js";
 import type { TikTokShopClient } from "./tiktok/client.js";
@@ -181,6 +183,51 @@ export function registerTools(server: McpServer, { config, client, store, drafts
         ...describeDraft(draft, drafts.diff(draft)),
         next_step: "Review the changes, then call submit_draft with this draft_id to send them to TikTok Shop.",
       });
+    }),
+  );
+
+  server.registerTool(
+    "import_product_edits",
+    {
+      title: "Draft edits from a spreadsheet",
+      description: `Reads a CSV of product edits and saves one draft per product. Nothing changes on TikTok Shop until each draft is submitted. Columns: ${CSV_COLUMNS.join(", ")}. Empty cells mean no change. Images are separated by |. Products with a bad row are skipped and reported; the rest are drafted. Give either file_path (a CSV on this computer) or csv (the text itself).`,
+      inputSchema: {
+        file_path: z.string().optional(),
+        csv: z.string().optional(),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
+    },
+    safe(async ({ file_path, csv }) => {
+      if (Boolean(file_path) === Boolean(csv)) throw new Error("Give exactly one of file_path or csv.");
+      const text = csv ?? (await readFile(file_path!, "utf8"));
+      const { requests, errors } = editsFromCsv(text);
+
+      const drafted = [];
+      const skipped: { product_id?: string; line?: number; error: string }[] = errors.map((error) => ({
+        product_id: error.productId,
+        line: error.line,
+        error: error.error,
+      }));
+      for (const request of requests) {
+        try {
+          const draft = await drafts.draftEdit(request);
+          drafted.push(describeDraft(draft, drafts.diff(draft)));
+        } catch (error) {
+          skipped.push({ product_id: request.productId, error: (error as Error).message });
+        }
+      }
+      return {
+        ...json({
+          drafted_count: drafted.length,
+          skipped_count: skipped.length,
+          drafts: drafted,
+          skipped,
+          next_step: drafted.length
+            ? "Review the drafts with the user, then submit each one with submit_draft."
+            : undefined,
+        }),
+        isError: drafted.length === 0,
+      };
     }),
   );
 

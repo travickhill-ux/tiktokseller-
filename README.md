@@ -24,6 +24,7 @@ Orders and deleting products are out of scope.
 | `list_products` | Lists products a page at a time | No |
 | `get_product` | One product's details, SKUs, prices and stock | No |
 | `draft_product_edit` | Saves changes as a draft, merged into the product's pending draft if it has one | No |
+| `import_product_edits` | Drafts edits from a CSV spreadsheet, one draft per product (see `tiktok-shop/product-data/`) | No |
 | `list_drafts` / `get_draft` | Shows drafts and their before and after values | No |
 | `discard_draft` | Throws a pending draft away | No |
 | `submit_draft` | Returns a preview; with `confirm: true` it sends the draft | **Yes** |
@@ -34,6 +35,15 @@ then inventory. If a step fails, the later steps aren't sent. The draft is then 
 
 Image URLs in a draft are downloaded and uploaded to TikTok Shop when the draft is
 submitted. To keep an existing image, give its `uri`, as `get_product` shows it.
+
+## What else is in this repo
+
+| Folder | What's in it |
+|---|---|
+| `tiktok-shop/product-data/` | A CSV template for planning product edits in a spreadsheet, plus an example |
+| `instagram-vids/reels-scripts/` | A reel script template and three ready-made scripts |
+| `instagram-vids/prompts/` | Prompts for making each reel's voiceover, clips, music and cover in Artlist |
+| `facebook/dm-flows/` | Ready-to-use replies for common customer DMs, with when to hand off to a person |
 
 ## Setup
 
